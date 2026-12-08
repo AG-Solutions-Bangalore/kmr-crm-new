@@ -124,3 +124,32 @@ export interface VendorRateUpdatePayload {
   vendor_product_status?: string;
 }
 
+export interface VendorGlobalItem {
+  id: number;
+  vendor_id: number | string;
+  vendor_name?: string | null;
+  vendor_image?: string | null;
+  vendor_mobile?: string | null;
+  vendor_global_heading: string;
+  vendor_global_details: string;
+  vendor_global_created_date?: string | null;
+  vendor_global_created_time?: string | null;
+  vendor_global_status?: string;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface VendorGlobalPayload {
+  products: Array<{
+    vendor_id: number | string;
+    vendor_global_heading: string;
+    vendor_global_details: string;
+  }>;
+}
+
+export interface VendorGlobalUpdatePayload {
+  vendor_global_heading: string;
+  vendor_global_details: string;
+  vendor_global_status?: string;
+}
+

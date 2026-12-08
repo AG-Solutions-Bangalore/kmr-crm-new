@@ -3,11 +3,14 @@ import toast from "react-hot-toast";
 import { getApiErrorMessage } from "@/lib/axios.ts";
 import {
   createVendor,
+  createVendorGlobal,
   createVendorLive,
   createVendorRate,
   createVendorSpot,
   fetchActiveVendors,
   fetchVendorById,
+  fetchVendorGlobalById,
+  fetchVendorGlobalsPage,
   fetchVendorLiveById,
   fetchVendorLivesPage,
   fetchVendorRateById,
@@ -17,6 +20,8 @@ import {
   fetchVendorSpotById,
   fetchVendorSpotsPage,
   updateVendor,
+  updateVendorGlobal,
+  updateVendorGlobalStatus,
   updateVendorLive,
   updateVendorLiveStatus,
   updateVendorRate,
@@ -26,6 +31,8 @@ import {
   updateVendorStatus,
 } from "../api/vendor.api.ts";
 import type {
+  VendorGlobalPayload,
+  VendorGlobalUpdatePayload,
   VendorMutationPayload,
   VendorRatePayload,
   VendorRateUpdatePayload,
@@ -41,6 +48,8 @@ export const vendorKeys = {
   detail: (id: number | string) => [...vendorKeys.all, "detail", id] as const,
   spots: () => [...vendorKeys.all, "spots"] as const,
   spotDetail: (id: number | string) => [...vendorKeys.all, "spot", id] as const,
+  globals: () => [...vendorKeys.all, "globals"] as const,
+  globalDetail: (id: number | string) => [...vendorKeys.all, "global", id] as const,
   lives: () => [...vendorKeys.all, "lives"] as const,
   liveDetail: (id: number | string) => [...vendorKeys.all, "live", id] as const,
   rates: () => [...vendorKeys.all, "rates"] as const,
@@ -86,6 +95,75 @@ export function useVendorSpots(page = 1, perPage = 10, search = "") {
     queryFn: () => fetchVendorSpotsPage(page, perPage, search),
     retry: 1,
     placeholderData: keepPreviousData,
+  });
+}
+
+export function useVendorGlobals(page = 1, perPage = 10, search = "") {
+  return useQuery({
+    queryKey: [...vendorKeys.globals(), "page", page, perPage, search] as const,
+    queryFn: () => fetchVendorGlobalsPage(page, perPage, search),
+    retry: 1,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useVendorGlobal(id: number | string | null | undefined) {
+  return useQuery({
+    queryKey: vendorKeys.globalDetail(id ?? ""),
+    queryFn: () => fetchVendorGlobalById(id!),
+    enabled: Boolean(id),
+  });
+}
+
+export function useCreateVendorGlobal() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: VendorGlobalPayload) => createVendorGlobal(payload),
+    onSuccess: () => {
+      toast.success("Vendor global created");
+      void queryClient.invalidateQueries({ queryKey: vendorKeys.globals() });
+    },
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, "Failed to create vendor global."));
+    },
+  });
+}
+
+export function useUpdateVendorGlobal() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: number | string;
+      payload: VendorGlobalUpdatePayload;
+    }) => updateVendorGlobal(id, payload),
+    onSuccess: () => {
+      toast.success("Vendor global updated");
+      void queryClient.invalidateQueries({ queryKey: vendorKeys.globals() });
+    },
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, "Failed to update vendor global."));
+    },
+  });
+}
+
+export function useUpdateVendorGlobalStatus() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, status }: { id: number | string; status: string }) =>
+      updateVendorGlobalStatus(id, status),
+    onSuccess: () => {
+      toast.success("Vendor global status updated");
+      void queryClient.invalidateQueries({ queryKey: vendorKeys.globals() });
+    },
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, "Failed to update vendor global status."));
+    },
   });
 }
 

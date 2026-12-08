@@ -3,6 +3,9 @@ import { syncApiNoImageUrl } from "@/lib/image.ts";
 import { pageQuery, parsePaginatedResponse, type PagedResult } from "@/lib/pagination.ts";
 import type {
   Vendor,
+  VendorGlobalItem,
+  VendorGlobalPayload,
+  VendorGlobalUpdatePayload,
   VendorListResponse,
   VendorLiveProduct,
   VendorMutationPayload,
@@ -367,6 +370,67 @@ export async function updateVendorRateStatus(
   const formData = toFormData({ _method: "PATCH", vendor_product_status: status });
   const { data } = await api.post(`/vendor-rates/${id}/status`, formData);
   throwIfApiError(data as { code?: number; message?: string }, "Could not update vendor rate status.");
+  return data;
+}
+
+/** GET /vendor-global — Fetch vendor globals. */
+export async function fetchVendorGlobals(): Promise<VendorGlobalItem[]> {
+  const { data } = await api.get("/vendor-global");
+  syncApiNoImageUrl(data);
+  return parsePaginatedResponse<VendorGlobalItem>(data, 1, 10).items;
+}
+
+/** GET /vendor-global?page=N&per_page=M&search=Q — Server-side paginated globals. */
+export async function fetchVendorGlobalsPage(
+  page = 1,
+  perPage = 10,
+  search = "",
+): Promise<PagedResult<VendorGlobalItem>> {
+  const { data } = await api.get(pageQuery("/vendor-global", page, perPage, search));
+  syncApiNoImageUrl(data);
+  return parsePaginatedResponse<VendorGlobalItem>(data, page, perPage);
+}
+
+/** GET /vendor-global/:id — Fetch single vendor global details. */
+export async function fetchVendorGlobalById(id: number | string): Promise<VendorGlobalItem> {
+  const { data } = await api.get<{ data?: VendorGlobalItem } | VendorGlobalItem>(
+    `/vendor-global/${id}`,
+  );
+  if (data && typeof data === "object" && "data" in data && data.data) {
+    return data.data;
+  }
+  return data as VendorGlobalItem;
+}
+
+/** PUT /vendor-global/:id — Update existing vendor global. */
+export async function updateVendorGlobal(
+  id: number | string,
+  payload: VendorGlobalUpdatePayload,
+): Promise<unknown> {
+  const { data } = await api.put(`/vendor-global/${id}`, {
+    vendor_global_heading: payload.vendor_global_heading,
+    vendor_global_details: payload.vendor_global_details,
+    ...(payload.vendor_global_status ? { vendor_global_status: payload.vendor_global_status } : {}),
+  });
+  throwIfApiError(data as { code?: number; message?: string }, "Could not update vendor global.");
+  return data;
+}
+
+/** POST /vendor-global — Create vendor global. */
+export async function createVendorGlobal(payload: VendorGlobalPayload): Promise<unknown> {
+  const { data } = await api.post("/vendor-global", payload);
+  throwIfApiError(data as { code?: number; message?: string }, "Could not create vendor global.");
+  return data;
+}
+
+/** PATCH /vendor-globals/:id/status — Toggle vendor global status. */
+export async function updateVendorGlobalStatus(
+  id: number | string,
+  status: string,
+): Promise<unknown> {
+  const formData = toFormData({ _method: "PATCH", vendor_global_status: status });
+  const { data } = await api.post(`/vendor-globals/${id}/status`, formData);
+  throwIfApiError(data as { code?: number; message?: string }, "Could not update global status.");
   return data;
 }
 

@@ -19,13 +19,13 @@ import { resolveAssetImageUrl, useApiNoImageUrl } from "@/lib/image.ts";
 import { cn } from "@/lib/utils.ts";
 import type { SearchableSelectOption } from "@/components/common/SearchableSelect.tsx";
 import { VendorNameFilter } from "./VendorNameFilter.tsx";
-import type { VendorRateProduct, VendorSpotItem } from "../types/vendor.types.ts";
+import type { VendorGlobalItem, VendorRateProduct, VendorSpotItem } from "../types/vendor.types.ts";
 
-export type MarketItemType = "rates" | "live" | "spots";
+export type MarketItemType = "rates" | "live" | "spots" | "global";
 
 interface VendorMarketCardGridProps {
   type: MarketItemType;
-  items: Array<VendorRateProduct | VendorSpotItem>;
+  items: Array<VendorRateProduct | VendorSpotItem | VendorGlobalItem>;
   isLoading: boolean;
   isFetching?: boolean;
   page: number;
@@ -48,10 +48,18 @@ interface VendorMarketCardGridProps {
   addLabel?: string;
 }
 
-function formatCardDate(item: VendorRateProduct | VendorSpotItem): {
+function formatCardDate(item: VendorRateProduct | VendorSpotItem | VendorGlobalItem): {
   date: string;
   time: string;
 } {
+  const isGlobal = "vendor_global_heading" in item;
+  if (isGlobal && item.vendor_global_created_date) {
+    const rawTime = (item.vendor_global_created_time || "").trim();
+    return {
+      date: formatDateDMY(item.vendor_global_created_date),
+      time: rawTime ? rawTime.slice(0, 8) : "—",
+    };
+  }
   const isSpot = "vendor_spot_heading" in item;
   if (isSpot && item.vendor_spot_created_date) {
     const rawTime = (item.vendor_spot_created_time || "").trim();
@@ -164,16 +172,19 @@ export function VendorMarketCardGrid({
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [togglingId, setTogglingId] = useState<number | null>(null);
 
-  // Extract unique category names only from available products/items
+  // Extract unique category names only from available products/items (not used for global)
   const categoryPills = useMemo(() => {
+    if (type === "global") return ["All"];
     const names = new Set<string>();
     for (const it of items) {
-      const cat = it.categories_name?.trim();
-      if (cat) names.add(cat);
+      if ("categories_name" in it) {
+        const cat = it.categories_name?.trim();
+        if (cat) names.add(cat);
+      }
     }
     const sorted = Array.from(names).sort((a, b) => a.localeCompare(b));
     return ["All", ...sorted];
-  }, [items]);
+  }, [items, type]);
 
   // If items change and selected category no longer exists, reset to "All"
   useEffect(() => {
@@ -187,15 +198,16 @@ export function VendorMarketCardGrid({
 
   // Client-filter items by active category pill
   const filteredItems = useMemo(() => {
-    if (selectedCategory === "All") return items;
+    if (type === "global" || selectedCategory === "All") return items;
     return items.filter(
       (it) =>
+        "categories_name" in it &&
         it.categories_name?.toLowerCase().trim() ===
-        selectedCategory.toLowerCase().trim(),
+          selectedCategory.toLowerCase().trim(),
     );
-  }, [items, selectedCategory]);
+  }, [items, selectedCategory, type]);
 
-  const handleToggle = async (item: VendorRateProduct | VendorSpotItem) => {
+  const handleToggle = async (item: VendorRateProduct | VendorSpotItem | VendorGlobalItem) => {
     if (!onToggleStatus) return;
     setTogglingId(item.id);
     try {
@@ -207,27 +219,29 @@ export function VendorMarketCardGrid({
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Category Filter Pills (Matches Image 4) */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-        {categoryPills.map((catName) => {
-          const isActive = selectedCategory.toLowerCase() === catName.toLowerCase();
-          return (
-            <button
-              key={catName}
-              type="button"
-              onClick={() => setSelectedCategory(catName)}
-              className={cn(
-                "rounded-full px-4 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors shadow-sm",
-                isActive
-                  ? "bg-blue-600 text-white dark:bg-blue-600 dark:text-white"
-                  : "bg-blue-50/80 text-blue-900 border border-blue-200/80 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/60 dark:hover:bg-blue-900/50",
-              )}
-            >
-              {catName}
-            </button>
-          );
-        })}
-      </div>
+      {/* Category Filter Pills (Hidden for Global) */}
+      {type !== "global" && (
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+          {categoryPills.map((catName) => {
+            const isActive = selectedCategory.toLowerCase() === catName.toLowerCase();
+            return (
+              <button
+                key={catName}
+                type="button"
+                onClick={() => setSelectedCategory(catName)}
+                className={cn(
+                  "rounded-full px-4 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors shadow-sm",
+                  isActive
+                    ? "bg-blue-600 text-white dark:bg-blue-600 dark:text-white"
+                    : "bg-blue-50/80 text-blue-900 border border-blue-200/80 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/60 dark:hover:bg-blue-900/50",
+                )}
+              >
+                {catName}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Search Input + Vendor Filter */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -285,21 +299,28 @@ export function VendorMarketCardGrid({
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filteredItems.map((item) => {
+            const isGlobal = "vendor_global_heading" in item;
             const isSpot = "vendor_spot_heading" in item;
+            const globalItem = isGlobal ? (item as VendorGlobalItem) : null;
             const spotItem = isSpot ? (item as VendorSpotItem) : null;
-            const rateItem = !isSpot ? (item as VendorRateProduct) : null;
+            const rateItem = !isSpot && !isGlobal ? (item as VendorRateProduct) : null;
 
             const vendorName =
               item.vendor_name || `Vendor #${item.vendor_id}`;
-            const categoryName = item.categories_name || "General";
+            const categoryName =
+              !isGlobal && "categories_name" in item
+                ? item.categories_name || "General"
+                : "";
             const imageUrl = item.vendor_image
               ? resolveAssetImageUrl(item.vendor_image, "vendor_images")
               : null;
             const { date, time } = formatCardDate(item);
 
-            const isActive = isSpot
-              ? spotItem?.vendor_spot_status === "Active"
-              : rateItem?.vendor_product_status === "Active";
+            const isActive = isGlobal
+              ? globalItem?.vendor_global_status === "Active"
+              : isSpot
+                ? spotItem?.vendor_spot_status === "Active"
+                : rateItem?.vendor_product_status === "Active";
 
             return (
               <div
@@ -344,23 +365,34 @@ export function VendorMarketCardGrid({
                           Spot
                         </span>
                       )}
+
+                      {globalItem && (
+                        <span className="shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700 border border-blue-200/80 dark:bg-blue-950/50 dark:text-blue-400 dark:border-blue-800/80 whitespace-nowrap">
+                          Global
+                        </span>
+                      )}
                     </div>
 
-                    {/* Category Name (Uppercase) */}
-                    <p className="mt-1 text-xs font-semibold uppercase text-muted-foreground truncate">
-                      {categoryName}
-                    </p>
-                    {(item.sub_categories_name || item.sub_category_id) && (
-                      <p
-                        className="mt-0.5 truncate text-[11px] text-muted-foreground"
-                        title={
-                          item.sub_categories_name
-                            ? `Sub: ${item.sub_categories_name}`
-                            : `Sub #${item.sub_category_id}`
-                        }
-                      >
-                        Sub: {item.sub_categories_name || `#${item.sub_category_id}`}
-                      </p>
+                    {/* Category Name (Uppercase, omitted for Global) */}
+                    {!isGlobal && (
+                      <>
+                        <p className="mt-1 text-xs font-semibold uppercase text-muted-foreground truncate">
+                          {categoryName}
+                        </p>
+                        {"sub_categories_name" in item &&
+                          (item.sub_categories_name || item.sub_category_id) && (
+                            <p
+                              className="mt-0.5 truncate text-[11px] text-muted-foreground"
+                              title={
+                                item.sub_categories_name
+                                  ? `Sub: ${item.sub_categories_name}`
+                                  : `Sub #${item.sub_category_id}`
+                              }
+                            >
+                              Sub: {item.sub_categories_name || `#${item.sub_category_id}`}
+                            </p>
+                          )}
+                      </>
                     )}
 
                     {/* Product / Size Details */}
@@ -377,6 +409,15 @@ export function VendorMarketCardGrid({
                         title={spotItem.vendor_spot_heading}
                       >
                         {spotItem.vendor_spot_heading}
+                      </p>
+                    )}
+
+                    {globalItem && (
+                      <p
+                        className="mt-1 text-xs font-medium text-foreground/80 line-clamp-2"
+                        title={globalItem.vendor_global_heading}
+                      >
+                        {globalItem.vendor_global_heading}
                       </p>
                     )}
                   </div>
@@ -436,7 +477,13 @@ export function VendorMarketCardGrid({
                         variant="outline"
                         size="sm"
                         onClick={() => onQuickEdit(item)}
-                        title={isSpot ? "Quick update spot" : "Quick edit rate"}
+                        title={
+                          isGlobal
+                            ? "Quick update global"
+                            : isSpot
+                              ? "Quick update spot"
+                              : "Quick edit rate"
+                        }
                         className="size-7 p-0 text-amber-600 hover:text-amber-700 hover:border-amber-400 dark:text-amber-400"
                       >
                         <Zap className="size-3.5" />

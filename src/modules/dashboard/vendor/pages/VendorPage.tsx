@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlertCircle,
   CheckCircle2,
+  Globe,
   IndianRupee,
   Radio,
   RefreshCw,
@@ -24,17 +25,21 @@ import { PATHS } from "@/constants/paths.ts";
 import { VendorFormDialog } from "../components/VendorFormDialog.tsx";
 import { VendorTable } from "../components/VendorTable.tsx";
 import { VendorSpotTable } from "../components/VendorSpotTable.tsx";
+import { VendorGlobalTable } from "../components/VendorGlobalTable.tsx";
 import { VendorRateTable } from "../components/VendorRateTable.tsx";
 import { VendorMarketCardGrid } from "../components/VendorMarketCardGrid.tsx";
 import { VendorRateQuickEditDialog } from "../components/VendorRateQuickEditDialog.tsx";
 import { VendorSpotQuickEditDialog } from "../components/VendorSpotQuickEditDialog.tsx";
+import { VendorGlobalQuickEditDialog } from "../components/VendorGlobalQuickEditDialog.tsx";
 import { VendorSpotFormDialog, type SpotPrefill } from "../components/VendorSpotFormDialog.tsx";
+import { VendorGlobalFormDialog, type GlobalPrefill } from "../components/VendorGlobalFormDialog.tsx";
 import { VendorRateBulkEditView } from "../components/VendorRateBulkEditView.tsx";
 import { VendorNameFilter } from "../components/VendorNameFilter.tsx";
 import { filterVendorsByTrade } from "../lib/vendor-trade.ts";
 import { ListViewToggle } from "@/components/common/ListViewToggle.tsx";
 import { readViewMode, writeViewMode, type ListViewMode } from "@/lib/view-mode.ts";
 import {
+  GLOBAL_VENDOR_FILTER_KEY,
   LIVE_VENDOR_FILTER_KEY,
   RATE_VENDOR_FILTER_KEY,
   SPOT_VENDOR_FILTER_KEY,
@@ -44,15 +49,18 @@ import {
 import {
   useActiveVendors,
   useVendorsPage,
+  useVendorGlobals,
   useVendorSpots,
   useVendorLives,
   useVendorRates,
+  useUpdateVendorGlobalStatus,
   useUpdateVendorLiveStatus,
   useUpdateVendorRateStatus,
   useUpdateVendorSpotStatus,
 } from "../hook/useVendor.ts";
 import type {
   Vendor,
+  VendorGlobalItem,
   VendorRateProduct,
   VendorSpotItem,
 } from "../types/vendor.types.ts";
@@ -63,14 +71,14 @@ const PAGE_SIZE = 12;
 // vendor_id client-side. 3000 covers the largest list (spots ~2370).
 const FILTER_FETCH_SIZE = 3000;
 const MARKET_VIEW_STORAGE_KEY = "kmr-vendor-market-view";
-type VendorTabKey = "vendors" | "spots" | "live" | "rates";
+type VendorTabKey = "vendors" | "spots" | "global" | "live" | "rates";
 
 export function VendorPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const rawTab = searchParams.get("tab");
   const activeTab: VendorTabKey =
-    rawTab === "spots" || rawTab === "live" || rawTab === "rates"
+    rawTab === "spots" || rawTab === "global" || rawTab === "live" || rawTab === "rates"
       ? rawTab
       : "vendors";
 
@@ -91,6 +99,10 @@ export function VendorPage() {
   const [spotSearchInput, setSpotSearchInput] = useState("");
   const spotSearch = useDebouncedValue(spotSearchInput.trim(), 400);
 
+  const [globalPage, setGlobalPage] = useState(1);
+  const [globalSearchInput, setGlobalSearchInput] = useState("");
+  const globalSearch = useDebouncedValue(globalSearchInput.trim(), 400);
+
   const [livePage, setLivePage] = useState(1);
   const [liveSearchInput, setLiveSearchInput] = useState("");
   const liveSearch = useDebouncedValue(liveSearchInput.trim(), 400);
@@ -106,6 +118,9 @@ export function VendorPage() {
   const [spotVendor, setSpotVendor] = useState(() =>
     readVendorFilter(SPOT_VENDOR_FILTER_KEY),
   );
+  const [globalVendor, setGlobalVendor] = useState(() =>
+    readVendorFilter(GLOBAL_VENDOR_FILTER_KEY),
+  );
   const [liveVendor, setLiveVendor] = useState(() =>
     readVendorFilter(LIVE_VENDOR_FILTER_KEY),
   );
@@ -117,6 +132,11 @@ export function VendorPage() {
     writeVendorFilter(SPOT_VENDOR_FILTER_KEY, spotVendor);
     setSpotPage(1);
   }, [spotVendor]);
+
+  useEffect(() => {
+    writeVendorFilter(GLOBAL_VENDOR_FILTER_KEY, globalVendor);
+    setGlobalPage(1);
+  }, [globalVendor]);
 
   useEffect(() => {
     writeVendorFilter(LIVE_VENDOR_FILTER_KEY, liveVendor);
@@ -135,6 +155,10 @@ export function VendorPage() {
   useEffect(() => {
     setSpotPage(1);
   }, [spotSearch]);
+
+  useEffect(() => {
+    setGlobalPage(1);
+  }, [globalSearch]);
 
   useEffect(() => {
     setLivePage(1);
@@ -175,6 +199,21 @@ export function VendorPage() {
   const spots = useMemo(() => spotsData?.items ?? [], [spotsData]);
   const spotsTotal = spotsData?.total ?? 0;
   const spotsTotalPages = spotsData?.lastPage ?? 1;
+
+  const {
+    data: globalsData,
+    isLoading: loadingGlobals,
+    refetch: refetchGlobals,
+    isFetching: fetchingGlobals,
+  } = useVendorGlobals(
+    globalVendor ? 1 : globalPage,
+    globalVendor ? FILTER_FETCH_SIZE : PAGE_SIZE,
+    globalSearch,
+  );
+
+  const globals = useMemo(() => globalsData?.items ?? [], [globalsData]);
+  const globalsTotal = globalsData?.total ?? 0;
+  const globalsTotalPages = globalsData?.lastPage ?? 1;
 
   const {
     data: livesData,
@@ -220,7 +259,7 @@ export function VendorPage() {
     for (const v of activeVendors) {
       map.set(String(v.id), v.vendor_name);
     }
-    for (const it of [...spots, ...liveRates, ...standardRates]) {
+    for (const it of [...spots, ...globals, ...liveRates, ...standardRates]) {
       const id = String(it.vendor_id);
       if (!map.has(id)) {
         const name = (it.vendor_name || "").trim();
@@ -228,7 +267,7 @@ export function VendorPage() {
       }
     }
     return map;
-  }, [activeVendors, spots, liveRates, standardRates]);
+  }, [activeVendors, spots, globals, liveRates, standardRates]);
 
   const vendorNameOf = (id: string) =>
     allVendorNameMap.get(id) ?? `#${id}`;
@@ -291,6 +330,25 @@ export function VendorPage() {
       .sort((a, b) => a.label.localeCompare(b.label));
   }, [activeVendors, spots]);
 
+  const globalVendorOptions = useMemo(() => {
+    const tradeVendors = filterVendorsByTrade(activeVendors, "global");
+    const baseVendors = tradeVendors.length > 0 ? tradeVendors : activeVendors;
+    const map = new Map<string, string>();
+    for (const v of baseVendors) {
+      map.set(String(v.id), v.vendor_name);
+    }
+    for (const it of globals) {
+      const id = String(it.vendor_id);
+      if (!map.has(id)) {
+        const name = (it.vendor_name || "").trim();
+        map.set(id, name || `Vendor #${id}`);
+      }
+    }
+    return [...map.entries()]
+      .map(([value, label]) => ({ value, label }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+  }, [activeVendors, globals]);
+
   // Exact client-side vendor filter (String(vendor_id) match) + client-side
   // pagination while a filter is active. Without a filter, server paging is
   // used untouched.
@@ -312,6 +370,13 @@ export function VendorPage() {
         ? spots.filter((s) => String(s.vendor_id) === spotVendor)
         : spots,
     [spots, spotVendor],
+  );
+  const globalsFiltered = useMemo(
+    () =>
+      globalVendor
+        ? globals.filter((g) => String(g.vendor_id) === globalVendor)
+        : globals,
+    [globals, globalVendor],
   );
   const liveFiltered = useMemo(
     () =>
@@ -344,6 +409,14 @@ export function VendorPage() {
         totalPages: spotsTotalPages,
         safePage: spotPage,
       };
+  const globalsView = globalVendor
+    ? paginateFiltered(globalsFiltered, globalPage)
+    : {
+        pageItems: globals.slice(0, PAGE_SIZE),
+        total: globalsTotal,
+        totalPages: globalsTotalPages,
+        safePage: globalPage,
+      };
   const liveView = liveVendor
     ? paginateFiltered(liveFiltered, livePage)
     : {
@@ -367,6 +440,7 @@ export function VendorPage() {
   // (status toggles, Refresh) keep showing the list — the filter is
   // never touched by them.
   const spotsReady = !spotVendor || spots.length >= spotsTotal;
+  const globalsReady = !globalVendor || globals.length >= globalsTotal;
   const liveReady = !liveVendor || liveRates.length >= liveTotal;
   const ratesReady = !rateVendor || standardRates.length >= ratesTotal;
 
@@ -380,6 +454,12 @@ export function VendorPage() {
       setSpotPage(spotsView.totalPages);
     }
   }, [spotPage, spotsView.totalPages]);
+
+  useEffect(() => {
+    if (globalsView.totalPages > 0 && globalPage > globalsView.totalPages) {
+      setGlobalPage(globalsView.totalPages);
+    }
+  }, [globalPage, globalsView.totalPages]);
 
   useEffect(() => {
     if (liveView.totalPages > 0 && livePage > liveView.totalPages) {
@@ -406,10 +486,24 @@ export function VendorPage() {
   const [quickSpotItem, setQuickSpotItem] = useState<VendorSpotItem | null>(
     null,
   );
+  const [quickGlobalItem, setQuickGlobalItem] = useState<VendorGlobalItem | null>(
+    null,
+  );
   // "Add New for this vendor" — prefilled create dialog source row.
   const [spotAddNewItem, setSpotAddNewItem] = useState<VendorSpotItem | null>(
     null,
   );
+  const [globalAddNewItem, setGlobalAddNewItem] = useState<VendorGlobalItem | null>(
+    null,
+  );
+
+  const globalAddNewPrefill: GlobalPrefill | null = globalAddNewItem
+    ? {
+        vendorId: String(globalAddNewItem.vendor_id),
+        vendorName:
+          globalAddNewItem.vendor_name || `Vendor #${globalAddNewItem.vendor_id}`,
+      }
+    : null;
 
   const spotAddNewPrefill: SpotPrefill | null = spotAddNewItem
     ? {
@@ -437,6 +531,10 @@ export function VendorPage() {
     setQuickSpotItem(spot);
   };
 
+  const handleQuickGlobalEdit = (item: VendorGlobalItem) => {
+    setQuickGlobalItem(item);
+  };
+
   // Bulk-edit mode: when a vendor is selected on Live / Standard tabs,
   // replace the card/table grid with the 3-column bulk list view.
   const liveBulkActive = activeTab === "live" && Boolean(liveVendor);
@@ -445,6 +543,7 @@ export function VendorPage() {
   const liveStatusMutation = useUpdateVendorLiveStatus();
   const rateStatusMutation = useUpdateVendorRateStatus();
   const spotStatusMutation = useUpdateVendorSpotStatus();
+  const globalStatusMutation = useUpdateVendorGlobalStatus();
 
   const handleOpenCreate = () => {
     if (activeTab === "vendors") {
@@ -452,6 +551,8 @@ export function VendorPage() {
       setDialogOpen(true);
     } else if (activeTab === "spots") {
       navigate(PATHS.vendorSpotNew);
+    } else if (activeTab === "global") {
+      navigate(PATHS.vendorGlobalNew);
     } else if (activeTab === "live") {
       navigate(PATHS.vendorLiveNew);
     } else {
@@ -466,6 +567,10 @@ export function VendorPage() {
 
   const handleOpenSpotEdit = (spot: VendorSpotItem) => {
     navigate(PATHS.vendorSpotEdit.replace(":id", String(spot.id)));
+  };
+
+  const handleOpenGlobalEdit = (item: VendorGlobalItem) => {
+    navigate(PATHS.vendorGlobalEdit.replace(":id", String(item.id)));
   };
 
   const handleOpenRateEdit = (
@@ -503,15 +608,23 @@ export function VendorPage() {
     });
   };
 
+  const handleToggleGlobalStatus = async (item: VendorGlobalItem) => {
+    await globalStatusMutation.mutateAsync({
+      id: item.id,
+      status: item.vendor_global_status === "Active" ? "Inactive" : "Active",
+    });
+  };
+
   const handleRefresh = () => {
     void refetch();
     void refetchSpots();
+    void refetchGlobals();
     void refetchLive();
     void refetchRates();
   };
 
   const isRefreshing =
-    isFetching || fetchingSpots || fetchingLive || fetchingRates;
+    isFetching || fetchingSpots || fetchingGlobals || fetchingLive || fetchingRates;
 
   const activeCount = vendors.filter(
     (v) => v.vendor_status === "Active",
@@ -526,6 +639,13 @@ export function VendorPage() {
           description:
             "Real-time vendor spot market quotes and delivery terms.",
           buttonLabel: "Add Spot",
+        };
+      case "global":
+        return {
+          title: "Global Quotes",
+          description:
+            "Real-time global market quotes and benchmark updates.",
+          buttonLabel: "Add Global",
         };
       case "live":
         return {
@@ -666,6 +786,22 @@ export function VendorPage() {
             </CardContent>
           </Card>
         </div>
+      ) : activeTab === "global" ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Card className="shadow-sm">
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-xs font-medium uppercase tracking-wider text-sky-600 dark:text-sky-400">
+                Vendor Global Quotes
+              </CardTitle>
+              <Globe className="size-4 text-sky-600 dark:text-sky-400" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-foreground">
+                {loadingGlobals ? "—" : globalsTotal}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       ) : activeTab === "live" ? (
         <div className="grid gap-4 sm:grid-cols-3">
           <Card className="shadow-sm">
@@ -774,9 +910,11 @@ export function VendorPage() {
           <p className="text-xs text-muted-foreground">
             {activeTab === "spots"
               ? `${spotsView.total} spot quotes${spotVendor ? ` • filtered by ${vendorNameOf(spotVendor)}` : ""} • ${marketView === "card" ? "4-per-row card view" : "Table view"}`
-              : activeTab === "live"
-                ? `${liveView.total} live rates${liveVendor ? ` • filtered by ${vendorNameOf(liveVendor)}` : ""} • ${marketView === "card" ? "4-per-row card view" : "Table view"}`
-                : `${ratesView.total} standard rates${rateVendor ? ` • filtered by ${vendorNameOf(rateVendor)}` : ""} • ${marketView === "card" ? "4-per-row card view" : "Table view"}`}
+              : activeTab === "global"
+                ? `${globalsView.total} global quotes${globalVendor ? ` • filtered by ${vendorNameOf(globalVendor)}` : ""} • ${marketView === "card" ? "4-per-row card view" : "Table view"}`
+                : activeTab === "live"
+                  ? `${liveView.total} live rates${liveVendor ? ` • filtered by ${vendorNameOf(liveVendor)}` : ""} • ${marketView === "card" ? "4-per-row card view" : "Table view"}`
+                  : `${ratesView.total} standard rates${rateVendor ? ` • filtered by ${vendorNameOf(rateVendor)}` : ""} • ${marketView === "card" ? "4-per-row card view" : "Table view"}`}
           </p>
           <ListViewToggle mode={marketView} onChange={handleMarketViewChange} />
         </div>
@@ -848,6 +986,56 @@ export function VendorPage() {
             onAdd={handleOpenCreate}
             addLabel="Add Spot"
         />
+        )
+      ) : activeTab === "global" ? (
+        marketView === "card" ? (
+          <VendorMarketCardGrid
+            type="global"
+            items={globalsView.pageItems}
+            isLoading={loadingGlobals || !globalsReady}
+            isFetching={fetchingGlobals}
+            page={globalsView.safePage}
+            totalPages={globalsView.totalPages}
+            total={globalsView.total}
+            perPage={PAGE_SIZE}
+            search={globalSearchInput}
+            onSearchChange={setGlobalSearchInput}
+            onPageChange={setGlobalPage}
+            onToggleStatus={handleToggleGlobalStatus}
+            onEdit={handleOpenGlobalEdit}
+            onQuickEdit={handleQuickGlobalEdit}
+            onAddNew={setGlobalAddNewItem}
+            vendorFilter={globalVendor}
+            onVendorFilterChange={setGlobalVendor}
+            onClearVendorFilter={() => setGlobalVendor("")}
+            vendorOptions={globalVendorOptions}
+            vendorsLoading={loadingVendorOptions}
+            onAdd={handleOpenCreate}
+            addLabel="Add Global"
+          />
+        ) : (
+          <VendorGlobalTable
+            globals={globalsView.pageItems}
+            isLoading={loadingGlobals || !globalsReady}
+            isFetching={fetchingGlobals}
+            page={globalsView.safePage}
+            totalPages={globalsView.totalPages}
+            total={globalsView.total}
+            perPage={PAGE_SIZE}
+            search={globalSearchInput}
+            onSearchChange={setGlobalSearchInput}
+            onPageChange={setGlobalPage}
+            onEdit={handleOpenGlobalEdit}
+            onQuickEdit={handleQuickGlobalEdit}
+            onAddNew={setGlobalAddNewItem}
+            vendorFilter={globalVendor}
+            onVendorFilterChange={setGlobalVendor}
+            onClearVendorFilter={() => setGlobalVendor("")}
+            vendorOptions={globalVendorOptions}
+            vendorsLoading={loadingVendorOptions}
+            onAdd={handleOpenCreate}
+            addLabel="Add Global"
+          />
         )
       ) : activeTab === "live" ? (
         liveBulkActive ? (
@@ -1065,6 +1253,25 @@ export function VendorPage() {
           if (!open) setSpotAddNewItem(null);
         }}
         prefill={spotAddNewPrefill}
+      />
+
+      {/* Quick-update global modal */}
+      <VendorGlobalQuickEditDialog
+        open={quickGlobalItem !== null}
+        onOpenChange={(open) => {
+          if (!open) setQuickGlobalItem(null);
+        }}
+        item={quickGlobalItem}
+      />
+
+      {/* Add-new-for-vendor global dialog (vendor pre-filled,
+          heading + details empty) */}
+      <VendorGlobalFormDialog
+        open={globalAddNewItem !== null}
+        onOpenChange={(open) => {
+          if (!open) setGlobalAddNewItem(null);
+        }}
+        prefill={globalAddNewPrefill}
       />
     </div>
   );

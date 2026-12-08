@@ -1,6 +1,7 @@
 /** Persistent vendor-name filter (vendor id as string; "" = no filter). */
 
 export const SPOT_VENDOR_FILTER_KEY = "kmr-vendor-spots-vendor-filter";
+export const GLOBAL_VENDOR_FILTER_KEY = "kmr-vendor-global-vendor-filter";
 export const LIVE_VENDOR_FILTER_KEY = "kmr-vendor-live-vendor-filter";
 export const RATE_VENDOR_FILTER_KEY = "kmr-vendor-rates-vendor-filter";
 
