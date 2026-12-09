@@ -21,6 +21,7 @@ import { SliderPage } from "./modules/dashboard/slider/pages/SliderPage.tsx";
 import { TestimonialPage } from "./modules/dashboard/testimonial/pages/TestimonialPage.tsx";
 import { VendorPage } from "./modules/dashboard/vendor/pages/VendorPage.tsx";
 import { VendorSpotFormPage } from "./modules/dashboard/vendor/pages/VendorSpotFormPage.tsx";
+import { VendorGlobalFormPage } from "./modules/dashboard/vendor/pages/VendorGlobalFormPage.tsx";
 import { VendorLiveFormPage } from "./modules/dashboard/vendor/pages/VendorLiveFormPage.tsx";
 import { VendorRateFormPage } from "./modules/dashboard/vendor/pages/VendorRateFormPage.tsx";
 
@@ -66,6 +67,16 @@ export const dashboardRoutes: AppRoute[] = [
     path: PATHS.vendorSpotEdit,
     title: "Edit Spot Quote",
     element: <VendorSpotFormPage />,
+  },
+  {
+    path: PATHS.vendorGlobalNew,
+    title: "Global Rate",
+    element: <VendorGlobalFormPage />,
+  },
+  {
+    path: PATHS.vendorGlobalEdit,
+    title: "Edit Global Quote",
+    element: <VendorGlobalFormPage />,
   },
   {
     path: PATHS.vendorLiveNew,

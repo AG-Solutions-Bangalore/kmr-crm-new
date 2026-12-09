@@ -31,6 +31,7 @@ const TRADE_OPTIONS = [
   { value: "1", label: "Live" },
   { value: "2", label: "Rate" },
   { value: "3", label: "Spot" },
+  { value: "4", label: "Global" },
 ];
 
 /** Multi-select dropdown for trade types. Stores comma-separated ids
@@ -182,7 +183,7 @@ function VendorFormContent({ vendor, onClose }: InnerFormProps) {
           vendor_mobile: mobile.trim(),
           vendor_email: email.trim(),
           vendor_city: city.trim(),
-          vendor_trade: "1, 2, 3",
+          vendor_trade: trade.trim(),
           vendor_address: address.trim(),
           vendor_status: "Active",
           vendor_image: imageFile ?? undefined,
@@ -263,13 +264,13 @@ function VendorFormContent({ vendor, onClose }: InnerFormProps) {
           </div>
         </div>
 
-        {isEditing && (
-          <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="v-trade">Trade</Label>
-              <TradeMultiSelect value={trade} onChange={setTrade} />
-            </div>
+        <div className={isEditing ? "grid grid-cols-2 gap-3" : "flex flex-col gap-1.5"}>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="v-trade">Trade</Label>
+            <TradeMultiSelect value={trade} onChange={setTrade} />
+          </div>
 
+          {isEditing && (
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="v-status">Status</Label>
               <select
@@ -282,8 +283,8 @@ function VendorFormContent({ vendor, onClose }: InnerFormProps) {
                 <option value="Inactive">Inactive</option>
               </select>
             </div>
-          </div>
-        )}
+          )}
+        </div>
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="v-address">Address</Label>

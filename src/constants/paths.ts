@@ -13,6 +13,8 @@ export const PATHS = {
   vendor: "/vendor",
   vendorSpotNew: "/vendor/spots/new",
   vendorSpotEdit: "/vendor/spots/:id/edit",
+  vendorGlobalNew: "/vendor/global/new",
+  vendorGlobalEdit: "/vendor/global/:id/edit",
   vendorLiveNew: "/vendor/live/new",
   vendorLiveEdit: "/vendor/live/:id/edit",
   vendorRateNew: "/vendor/rates/new",

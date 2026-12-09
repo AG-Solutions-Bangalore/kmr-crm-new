@@ -1,16 +1,17 @@
 import type { Vendor } from "../types/vendor.types.ts";
 
-export type VendorTradeType = "live" | "rate" | "spot";
+export type VendorTradeType = "live" | "rate" | "spot" | "global";
 
 export const TRADE_MAPPING: Record<VendorTradeType, { id: string; label: string }> = {
   live: { id: "1", label: "Live" },
   rate: { id: "2", label: "Rate" },
   spot: { id: "3", label: "Spot" },
+  global: { id: "4", label: "Global" },
 };
 
 /**
- * Checks whether a vendor is assigned to a specific trade ("live", "rate", or "spot").
- * Evaluates both `vendor_trade` (IDs e.g. "1", "1, 2") and `vendor_trade_name` (e.g. "Live", "Rate", "Spot").
+ * Checks whether a vendor is assigned to a specific trade ("live", "rate", "spot", or "global").
+ * Evaluates both `vendor_trade` (IDs e.g. "1", "1, 2") and `vendor_trade_name` (e.g. "Live", "Rate", "Spot", "Global").
  */
 export function vendorMatchesTrade(
   vendor: Pick<Vendor, "vendor_trade" | "vendor_trade_name">,

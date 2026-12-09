@@ -23,7 +23,7 @@ interface QuickCreateVendorDialogProps {
   onOpenChange: (open: boolean) => void;
   /** Pre-filled vendor name from search. */
   initialName?: string;
-  /** Default trade type ID (1 for Live, 2 for Rate, 3 for Spot). */
+  /** Default trade type ID (1 for Live, 2 for Rate, 3 for Spot, 4 for Global). */
   defaultTrade?: string;
   /** Called with the new vendor id so the caller can auto-select it. */
   onCreated: (id: string) => void;
@@ -31,14 +31,14 @@ interface QuickCreateVendorDialogProps {
 
 /**
  * Create the missing vendor WITHOUT leaving the current form
- * (Spot / Rate creation). Only name + mobile are required —
+ * (Spot / Rate / Global creation). Only name + mobile are required —
  * everything else can be completed later in the vendor manager.
  */
 export function QuickCreateVendorDialog({
   open,
   onOpenChange,
   initialName = "",
-  defaultTrade: _defaultTrade,
+  defaultTrade,
   onCreated,
 }: QuickCreateVendorDialogProps) {
   const createMutation = useCreateVendor();
@@ -108,7 +108,9 @@ export function QuickCreateVendorDialog({
         vendor_mobile: mobile.trim(),
         vendor_email: "",
         vendor_city: city.trim(),
-        vendor_trade: "1, 2, 3",
+        vendor_trade: Array.from(
+          new Set(["1", "2", "3", ...(defaultTrade ? [defaultTrade] : [])]),
+        ).join(", "),
         vendor_address: "",
         vendor_status: "Active",
       });
